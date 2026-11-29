@@ -80,7 +80,7 @@
 
       <div class="grid">
         <article class="card">
-          <div class="card__img" style="background-image:url('images/can-1.jpg')"><span>Căn 1</span></div>
+          <div class="gallery" data-folders="can-1" data-labels="Căn 1"></div>
           <div class="card__body">
             <h3>Warm Wooden Villa</h3>
             <p class="meta">Căn 1 · tối đa 6 khách (9 khi kê nệm)</p>
@@ -94,7 +94,7 @@
         </article>
 
         <article class="card">
-          <div class="card__img" style="background-image:url('images/can-2.jpg')"><span>Căn 2 · 3 · 4</span></div>
+          <div class="gallery" data-folders="can-2,can-3,can-4" data-labels="Căn 2,Căn 3,Căn 4"></div>
           <div class="card__body">
             <h3>Premium Private Homes</h3>
             <p class="meta">Căn 2, 3, 4 · mỗi căn tối đa 6 khách (9 khi kê nệm)</p>
@@ -108,7 +108,7 @@
         </article>
 
         <article class="card">
-          <div class="card__img" style="background-image:url('images/can-5.jpg')"><span>Căn 5 · 6</span></div>
+          <div class="gallery" data-folders="can-5,can-6" data-labels="Căn 5,Căn 6"></div>
           <div class="card__body">
             <h3>Pine Forest View Homes</h3>
             <p class="meta">Căn 5, 6 · mỗi căn tối đa 8 khách (10 khi kê nệm)</p>
@@ -122,7 +122,7 @@
         </article>
 
         <article class="card card--highlight">
-          <div class="card__img" style="background-image:url('images/nguyen-khu.jpg')"><span>Nguyên khu</span></div>
+          <div class="gallery" data-folders="nguyen-khu" data-labels="Nguyên khu"></div>
           <div class="card__body">
             <h3>Thuê nguyên khu</h3>
             <p class="meta">Cả 6 căn · đến 40 khách</p>
@@ -194,6 +194,15 @@
 
 <a href="https://zalo.me/0898000068" class="float-zalo" target="_blank" rel="noopener" aria-label="Chat Zalo">Zalo</a>
 
+<div class="lightbox" hidden>
+  <button class="lightbox__close" aria-label="Đóng">×</button>
+  <button class="lightbox__nav lightbox__prev" aria-label="Ảnh trước">‹</button>
+  <img alt="">
+  <button class="lightbox__nav lightbox__next" aria-label="Ảnh sau">›</button>
+  <p class="lightbox__count"></p>
+</div>
+
 <script src="js/main.js"></script>
+<script src="js/gallery.js"></script>
 </body>
 </html>
