@@ -16,7 +16,11 @@ images/         Ảnh (xem mục "Thêm ảnh" bên dưới)
 
 Mở trực tiếp `index.html` bằng trình duyệt.
 
-## Đưa lên GitHub Pages (miễn phí)
+## Đưa lên web (Netlify, miễn phí)
+
+Web chạy tại https://cozylivinghome.netlify.app/ – Netlify tự deploy mỗi khi nhánh `main` có code mới. Không bật thêm GitHub Pages để tránh trùng nội dung.
+
+## Cách cũ: GitHub Pages (không dùng nữa)
 
 1. Merge nhánh code vào `main`.
 2. Vào repo trên GitHub → **Settings → Pages**.
