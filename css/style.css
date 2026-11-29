@@ -53,8 +53,14 @@ h3 { font-size: 1.2rem; letter-spacing: -.01em; margin-bottom: .35rem; }
 .hero h1 { font-size: clamp(2.3rem, 5.6vw, 4.6rem); font-weight: 400; letter-spacing: -.035em; line-height: 1.14; margin-bottom: 1.4rem; }
 .lead { max-width: 560px; font-size: 1.05rem; font-weight: 300; opacity: .92; margin-bottom: 2.2rem; }
 .hero__actions { display: flex; gap: .8rem; flex-wrap: wrap; }
-.hero .btn:not(.btn--ghost) { background: #fff; color: var(--ink); border-color: #fff; }
-.hero .btn:not(.btn--ghost):hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+.hero .eyebrow { color: #e2d6b8; opacity: 1; display: flex; align-items: center; gap: .7rem; }
+.hero .eyebrow::before { content: ""; width: 28px; height: 1px; background: currentColor; }
+.hero h1 em { font-style: normal; color: #cdd59a; }
+.hero .lead { color: #efe8d8; }
+.hero .btn:not(.btn--ghost) { background: var(--accent); color: #fff; border-color: var(--accent); }
+.hero .btn:not(.btn--ghost):hover { background: #e9dfcc; border-color: #e9dfcc; color: var(--ink); }
+.hero .btn--ghost { color: #e9dfcc; border-color: rgba(233,223,204,.6); background: rgba(26,29,16,.25); }
+.hero .btn--ghost:hover { background: #e9dfcc; color: var(--ink); border-color: #e9dfcc; }
 
 /* Khối nội dung */
 .section { padding: clamp(4.5rem, 10vw, 8rem) 0; }
