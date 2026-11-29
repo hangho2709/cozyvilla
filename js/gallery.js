@@ -52,15 +52,22 @@ document.addEventListener('keydown', e => {
 });
 addSwipe(lb, () => lbShow(lbIndex + 1), () => lbShow(lbIndex - 1));
 
+// Chỉ coi là vuốt ảnh khi vuốt ngang rõ ràng (ngang > 1,5 lần dọc).
+// Lướt trang theo chiều dọc sẽ không làm đổi ảnh.
 function addSwipe(el, onLeft, onRight) {
-  let x0 = null;
-  el.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+  let x0 = null, y0 = null;
+  el.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { x0 = null; return; }
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+  }, { passive: true });
   el.addEventListener('touchend', e => {
     if (x0 === null) return;
     const dx = e.changedTouches[0].clientX - x0;
-    if (Math.abs(dx) > 40) (dx < 0 ? onLeft : onRight)();
+    const dy = e.changedTouches[0].clientY - y0;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) (dx < 0 ? onLeft : onRight)();
     x0 = null;
-  });
+  }, { passive: true });
+  el.addEventListener('touchcancel', () => { x0 = null; }, { passive: true });
 }
 
 // ---------- Gallery trong từng thẻ căn ----------
