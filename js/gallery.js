@@ -147,8 +147,8 @@ async function buildGallery(el) {
       <button class="gallery__nav gallery__next" aria-label="Ảnh sau">›</button>
       <span class="gallery__count"></span>
     </div>
-    ${folders.length > 1 ? `<div class="gallery__tabs">${labels.map((l, i) =>
-      `<button data-i="${i}">${l}</button>`).join('')}</div>` : ''}
+    <div class="gallery__tabs">${labels.map((l, i) =>
+      `<button data-i="${i}">${l}</button>`).join('')}</div>
     <div class="gallery__thumbs"></div>
     <div class="gallery__send">
       <button type="button" class="send-btn" hidden>
@@ -173,9 +173,12 @@ async function buildGallery(el) {
     const n = sets[set].length;
     sendBtn.hidden = !n;
     sendStatus.textContent = '';
-    sendBtn.querySelector('span').textContent = useShare
+    // Chữ ngắn để nút luôn nằm trên 1 dòng; hướng dẫn đầy đủ để ở tooltip
+    sendBtn.querySelector('span').textContent = `${useShare ? 'Gửi' : 'Copy'} ${n} ảnh ${labels[set]}`;
+    sendBtn.title = useShare
       ? `Gửi ${n} ảnh ${labels[set]} qua Zalo / Messenger`
-      : `Copy ${n} ảnh ${labels[set]} để dán vào Zalo / Messenger`;
+      : `Copy ${n} ảnh ${labels[set]} rồi nhấn Ctrl + V trong Zalo / Messenger`;
+    sendBtn.setAttribute('aria-label', sendBtn.title);
   }
   // Bắt đầu tải ảnh ngay khi chạm nút, để lúc mở bảng chia sẻ ảnh đã sẵn sàng.
   sendBtn.addEventListener('pointerdown', () => { if (useShare && sets[set].length) loadFiles(folders[set], sets[set]).catch(() => {}); });
