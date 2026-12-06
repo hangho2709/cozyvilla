@@ -73,7 +73,7 @@ function addSwipe(el, onLeft, onRight) {
 // ---------- Gửi cả bộ ảnh của một căn ----------
 // Trình duyệt không cho copy nhiều ảnh vào clipboard, nên:
 // - Điện thoại: mở bảng chia sẻ của máy -> chọn Zalo / Messenger -> gửi một lần cả bộ ảnh.
-// - Máy tính: tải toàn bộ ảnh về để kéo thả vào khung chat.
+// - Máy tính: copy cả bộ ảnh (thử nghiệm, xem copyPhotos).
 const fileCache = {};
 function loadFiles(folder, list) {
   fileCache[folder] ??= Promise.all(list.map(async (src, k) => {
@@ -90,34 +90,46 @@ const canShareFiles = (() => {
 // Chỉ dùng bảng chia sẻ trên thiết bị cảm ứng; trên máy tính bảng chia sẻ thường không có Zalo.
 const useShare = canShareFiles && matchMedia('(pointer: coarse)').matches;
 
+// THỬ NGHIỆM – máy tính: copy cả bộ ảnh vào clipboard dưới dạng "nội dung có hình" (HTML chứa
+// nhiều thẻ <img>), giống khi copy một đoạn trang web có ảnh. Trình duyệt không cho copy nhiều file
+// ảnh, nên dán được hay không là do Zalo / Messenger có nhận kiểu dán này hay không.
+// Nếu chỉ dán ra dòng chữ "Ảnh … – Cozy Living Home" nghĩa là ứng dụng đó không nhận.
+async function copyPhotos(label, list, say) {
+  if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+    say('Trình duyệt này không hỗ trợ copy ảnh. Hãy dùng Chrome hoặc Edge bản mới.');
+    return;
+  }
+  const urls = list.map(src => new URL(src, location.href).href);
+  const html = `<meta charset="utf-8"><div>${urls.map((u, k) =>
+    `<img src="${u}" alt="${label} - ảnh ${k + 1}" width="800">`).join('<br>')}</div>`;
+  const text = `Ảnh ${label} – Cozy Living Home\n` + urls.join('\n');
+  try {
+    await navigator.clipboard.write([new ClipboardItem({
+      'text/html': new Blob([html], { type: 'text/html' }),
+      'text/plain': new Blob([text], { type: 'text/plain' }),
+    })]);
+    say(`Đã copy ${urls.length} ảnh ${label}. Mở Zalo / Messenger và nhấn Ctrl + V.`);
+  } catch {
+    say('Không copy được. Bấm lại nút, và nếu trình duyệt hỏi quyền clipboard thì chọn Cho phép.');
+  }
+}
+
 async function sendPhotos(folder, label, list, statusEl) {
   const say = t => { statusEl.textContent = t; };
   if (!list.length) return;
+  if (!useShare) return copyPhotos(label, list, say);
   say('Đang chuẩn bị ảnh…');
   let files;
   try { files = await loadFiles(folder, list); }
   catch { delete fileCache[folder]; say('Không tải được ảnh, kiểm tra mạng rồi thử lại.'); return; }
 
-  if (useShare) {
-    try {
-      await navigator.share({ files });
-      say('');
-    } catch (err) {
-      if (err.name === 'AbortError') say('');
-      else say('Ảnh đã sẵn sàng, bấm nút thêm lần nữa để chọn Zalo / Messenger.');
-    }
-    return;
+  try {
+    await navigator.share({ files });
+    say('');
+  } catch (err) {
+    if (err.name === 'AbortError') say('');
+    else say('Ảnh đã sẵn sàng, bấm nút thêm lần nữa để chọn Zalo / Messenger.');
   }
-
-  // Máy tính: tải từng ảnh (trình duyệt có thể hỏi "Cho phép tải nhiều tệp" – chọn Cho phép)
-  for (const f of files) {
-    const url = URL.createObjectURL(f);
-    const a = Object.assign(document.createElement('a'), { href: url, download: f.name });
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-    await new Promise(r => setTimeout(r, 250));
-  }
-  say(`Đã tải ${files.length} ảnh ${label}. Mở Zalo / Messenger, kéo thả các ảnh vào khung chat.`);
 }
 
 // ---------- Gallery trong từng thẻ căn ----------
@@ -163,10 +175,10 @@ async function buildGallery(el) {
     sendStatus.textContent = '';
     sendBtn.querySelector('span').textContent = useShare
       ? `Gửi ${n} ảnh ${labels[set]} qua Zalo / Messenger`
-      : `Tải ${n} ảnh ${labels[set]} để gửi Zalo / Messenger`;
+      : `Copy ${n} ảnh ${labels[set]} để dán vào Zalo / Messenger`;
   }
   // Bắt đầu tải ảnh ngay khi chạm nút, để lúc mở bảng chia sẻ ảnh đã sẵn sàng.
-  sendBtn.addEventListener('pointerdown', () => { if (sets[set].length) loadFiles(folders[set], sets[set]).catch(() => {}); });
+  sendBtn.addEventListener('pointerdown', () => { if (useShare && sets[set].length) loadFiles(folders[set], sets[set]).catch(() => {}); });
   sendBtn.onclick = async () => {
     if (sendBtn.disabled) return;
     sendBtn.disabled = true;
