@@ -70,6 +70,68 @@ function addSwipe(el, onLeft, onRight) {
   el.addEventListener('touchcancel', () => { x0 = null; }, { passive: true });
 }
 
+// ---------- Gửi cả bộ ảnh của một căn ----------
+// Trình duyệt không cho copy nhiều ảnh vào clipboard, nên:
+// - Điện thoại: mở bảng chia sẻ của máy -> chọn Zalo / Messenger -> gửi một lần cả bộ ảnh.
+// - Máy tính: copy cả bộ ảnh (thử nghiệm, xem copyPhotos).
+const fileCache = {};
+function loadFiles(folder, list) {
+  fileCache[folder] ??= Promise.all(list.map(async (src, k) => {
+    const blob = await (await fetch(src)).blob();
+    return new File([blob], `cozy-${folder}-${k + 1}.jpg`, { type: 'image/jpeg' });
+  }));
+  return fileCache[folder];
+}
+
+const canShareFiles = (() => {
+  try { return !!navigator.canShare && navigator.canShare({ files: [new File([''], 't.jpg', { type: 'image/jpeg' })] }); }
+  catch { return false; }
+})();
+// Chỉ dùng bảng chia sẻ trên thiết bị cảm ứng; trên máy tính bảng chia sẻ thường không có Zalo.
+const useShare = canShareFiles && matchMedia('(pointer: coarse)').matches;
+
+// THỬ NGHIỆM – máy tính: copy cả bộ ảnh vào clipboard dưới dạng "nội dung có hình" (HTML chứa
+// nhiều thẻ <img>), giống khi copy một đoạn trang web có ảnh. Trình duyệt không cho copy nhiều file
+// ảnh, nên dán được hay không là do Zalo / Messenger có nhận kiểu dán này hay không.
+// Nếu chỉ dán ra dòng chữ "Ảnh … – Cozy Living Home" nghĩa là ứng dụng đó không nhận.
+async function copyPhotos(label, list, say) {
+  if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+    say('Trình duyệt này không hỗ trợ copy ảnh. Hãy dùng Chrome hoặc Edge bản mới.');
+    return;
+  }
+  const urls = list.map(src => new URL(src, location.href).href);
+  const html = `<meta charset="utf-8"><div>${urls.map((u, k) =>
+    `<img src="${u}" alt="${label} - ảnh ${k + 1}" width="800">`).join('<br>')}</div>`;
+  const text = `Ảnh ${label} – Cozy Living Home\n` + urls.join('\n');
+  try {
+    await navigator.clipboard.write([new ClipboardItem({
+      'text/html': new Blob([html], { type: 'text/html' }),
+      'text/plain': new Blob([text], { type: 'text/plain' }),
+    })]);
+    say(`Đã copy ${urls.length} ảnh ${label}. Mở Zalo / Messenger và nhấn Ctrl + V.`);
+  } catch {
+    say('Không copy được. Bấm lại nút, và nếu trình duyệt hỏi quyền clipboard thì chọn Cho phép.');
+  }
+}
+
+async function sendPhotos(folder, label, list, statusEl) {
+  const say = t => { statusEl.textContent = t; };
+  if (!list.length) return;
+  if (!useShare) return copyPhotos(label, list, say);
+  say('Đang chuẩn bị ảnh…');
+  let files;
+  try { files = await loadFiles(folder, list); }
+  catch { delete fileCache[folder]; say('Không tải được ảnh, kiểm tra mạng rồi thử lại.'); return; }
+
+  try {
+    await navigator.share({ files });
+    say('');
+  } catch (err) {
+    if (err.name === 'AbortError') say('');
+    else say('Ảnh đã sẵn sàng, bấm nút thêm lần nữa để chọn Zalo / Messenger.');
+  }
+}
+
 // ---------- Gallery trong từng thẻ căn ----------
 async function buildGallery(el) {
   const folders = el.dataset.folders.split(',');
@@ -87,7 +149,14 @@ async function buildGallery(el) {
     </div>
     ${folders.length > 1 ? `<div class="gallery__tabs">${labels.map((l, i) =>
       `<button data-i="${i}">${l}</button>`).join('')}</div>` : ''}
-    <div class="gallery__thumbs"></div>`;
+    <div class="gallery__thumbs"></div>
+    <div class="gallery__send">
+      <button type="button" class="send-btn" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
+        <span></span>
+      </button>
+      <p class="send-status" aria-live="polite"></p>
+    </div>`;
 
   const main = el.querySelector('.gallery__main');
   const img = main.querySelector('img');
@@ -96,7 +165,26 @@ async function buildGallery(el) {
   const count = main.querySelector('.gallery__count');
   const thumbs = el.querySelector('.gallery__thumbs');
   const tabs = el.querySelectorAll('.gallery__tabs button');
+  const sendBtn = el.querySelector('.send-btn');
+  const sendStatus = el.querySelector('.send-status');
   let set = 0, idx = 0;
+
+  function updateSendBtn() {
+    const n = sets[set].length;
+    sendBtn.hidden = !n;
+    sendStatus.textContent = '';
+    sendBtn.querySelector('span').textContent = useShare
+      ? `Gửi ${n} ảnh ${labels[set]} qua Zalo / Messenger`
+      : `Copy ${n} ảnh ${labels[set]} để dán vào Zalo / Messenger`;
+  }
+  // Bắt đầu tải ảnh ngay khi chạm nút, để lúc mở bảng chia sẻ ảnh đã sẵn sàng.
+  sendBtn.addEventListener('pointerdown', () => { if (useShare && sets[set].length) loadFiles(folders[set], sets[set]).catch(() => {}); });
+  sendBtn.onclick = async () => {
+    if (sendBtn.disabled) return;
+    sendBtn.disabled = true;
+    try { await sendPhotos(folders[set], labels[set], sets[set], sendStatus); }
+    finally { sendBtn.disabled = false; }
+  };
 
   const current = () => sets[set].map(src => ({ src, alt: labels[set] }));
 
@@ -124,6 +212,7 @@ async function buildGallery(el) {
     tabs.forEach((t, k) => t.classList.toggle('active', k === s));
     thumbs.innerHTML = sets[s].map((src, k) =>
       `<img src="${src}" alt="${labels[s]} - ảnh ${k + 1}" loading="lazy" data-k="${k}">`).join('');
+    updateSendBtn();
     show(0);
   }
 
