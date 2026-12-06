@@ -70,6 +70,56 @@ function addSwipe(el, onLeft, onRight) {
   el.addEventListener('touchcancel', () => { x0 = null; }, { passive: true });
 }
 
+// ---------- Gửi cả bộ ảnh của một căn ----------
+// Trình duyệt không cho copy nhiều ảnh vào clipboard, nên:
+// - Điện thoại: mở bảng chia sẻ của máy -> chọn Zalo / Messenger -> gửi một lần cả bộ ảnh.
+// - Máy tính: tải toàn bộ ảnh về để kéo thả vào khung chat.
+const fileCache = {};
+function loadFiles(folder, list) {
+  fileCache[folder] ??= Promise.all(list.map(async (src, k) => {
+    const blob = await (await fetch(src)).blob();
+    return new File([blob], `cozy-${folder}-${k + 1}.jpg`, { type: 'image/jpeg' });
+  }));
+  return fileCache[folder];
+}
+
+const canShareFiles = (() => {
+  try { return !!navigator.canShare && navigator.canShare({ files: [new File([''], 't.jpg', { type: 'image/jpeg' })] }); }
+  catch { return false; }
+})();
+// Chỉ dùng bảng chia sẻ trên thiết bị cảm ứng; trên máy tính bảng chia sẻ thường không có Zalo.
+const useShare = canShareFiles && matchMedia('(pointer: coarse)').matches;
+
+async function sendPhotos(folder, label, list, statusEl) {
+  const say = t => { statusEl.textContent = t; };
+  if (!list.length) return;
+  say('Đang chuẩn bị ảnh…');
+  let files;
+  try { files = await loadFiles(folder, list); }
+  catch { delete fileCache[folder]; say('Không tải được ảnh, kiểm tra mạng rồi thử lại.'); return; }
+
+  if (useShare) {
+    try {
+      await navigator.share({ files });
+      say('');
+    } catch (err) {
+      if (err.name === 'AbortError') say('');
+      else say('Ảnh đã sẵn sàng, bấm nút thêm lần nữa để chọn Zalo / Messenger.');
+    }
+    return;
+  }
+
+  // Máy tính: tải từng ảnh (trình duyệt có thể hỏi "Cho phép tải nhiều tệp" – chọn Cho phép)
+  for (const f of files) {
+    const url = URL.createObjectURL(f);
+    const a = Object.assign(document.createElement('a'), { href: url, download: f.name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    await new Promise(r => setTimeout(r, 250));
+  }
+  say(`Đã tải ${files.length} ảnh ${label}. Mở Zalo / Messenger, kéo thả các ảnh vào khung chat.`);
+}
+
 // ---------- Gallery trong từng thẻ căn ----------
 async function buildGallery(el) {
   const folders = el.dataset.folders.split(',');
@@ -87,7 +137,14 @@ async function buildGallery(el) {
     </div>
     ${folders.length > 1 ? `<div class="gallery__tabs">${labels.map((l, i) =>
       `<button data-i="${i}">${l}</button>`).join('')}</div>` : ''}
-    <div class="gallery__thumbs"></div>`;
+    <div class="gallery__thumbs"></div>
+    <div class="gallery__send">
+      <button type="button" class="send-btn" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
+        <span></span>
+      </button>
+      <p class="send-status" aria-live="polite"></p>
+    </div>`;
 
   const main = el.querySelector('.gallery__main');
   const img = main.querySelector('img');
@@ -96,7 +153,26 @@ async function buildGallery(el) {
   const count = main.querySelector('.gallery__count');
   const thumbs = el.querySelector('.gallery__thumbs');
   const tabs = el.querySelectorAll('.gallery__tabs button');
+  const sendBtn = el.querySelector('.send-btn');
+  const sendStatus = el.querySelector('.send-status');
   let set = 0, idx = 0;
+
+  function updateSendBtn() {
+    const n = sets[set].length;
+    sendBtn.hidden = !n;
+    sendStatus.textContent = '';
+    sendBtn.querySelector('span').textContent = useShare
+      ? `Gửi ${n} ảnh ${labels[set]} qua Zalo / Messenger`
+      : `Tải ${n} ảnh ${labels[set]} để gửi Zalo / Messenger`;
+  }
+  // Bắt đầu tải ảnh ngay khi chạm nút, để lúc mở bảng chia sẻ ảnh đã sẵn sàng.
+  sendBtn.addEventListener('pointerdown', () => { if (sets[set].length) loadFiles(folders[set], sets[set]).catch(() => {}); });
+  sendBtn.onclick = async () => {
+    if (sendBtn.disabled) return;
+    sendBtn.disabled = true;
+    try { await sendPhotos(folders[set], labels[set], sets[set], sendStatus); }
+    finally { sendBtn.disabled = false; }
+  };
 
   const current = () => sets[set].map(src => ({ src, alt: labels[set] }));
 
@@ -124,6 +200,7 @@ async function buildGallery(el) {
     tabs.forEach((t, k) => t.classList.toggle('active', k === s));
     thumbs.innerHTML = sets[s].map((src, k) =>
       `<img src="${src}" alt="${labels[s]} - ảnh ${k + 1}" loading="lazy" data-k="${k}">`).join('');
+    updateSendBtn();
     show(0);
   }
 
